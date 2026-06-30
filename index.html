@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🏦 Budget</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#0f1117; --surface:#1a1d28; --surface2:#232738; --border:#2d3248; --text:#e4e6f0; --text2:#8b90a5; --green:#22c55e; --green-bg:rgba(34,197,94,.12); --red:#ef4444; --red-bg:rgba(239,68,68,.12); --blue:#3b82f6; --blue-bg:rgba(59,130,246,.12); --amber:#f59e0b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); padding:16px; max-width:1200px; margin:0 auto; -webkit-text-size-adjust:100%; }
+  h1 { font-size:1.3rem; margin-bottom:16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  h1 small { font-size:.65rem; color:var(--text2); font-weight:400; }
+  h2 { font-size:.85rem; color:var(--text2); text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  .grid { display:grid; gap:12px; }
+  .cards { grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); margin-bottom:20px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
+  .card .label { font-size:.65rem; color:var(--text2); text-transform:uppercase; letter-spacing:.04em; }
+  .card .value { font-size:1.3rem; font-weight:700; margin-top:3px; }
+  .card .sub { font-size:.7rem; margin-top:2px; }
+  .positive { color:var(--green); } .negative { color:var(--red); } .neutral { color:var(--text2); }
+  .charts-grid { grid-template-columns:1fr; }
+  @media(min-width:768px){ .charts-grid{grid-template-columns:2fr 1fr} }
+  .chart-box { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
+  .chart-box canvas { max-height:220px; }
+  table { width:100%; border-collapse:collapse; font-size:.8rem; }
+  th { text-align:left; color:var(--text2); font-weight:500; padding:6px 4px; border-bottom:1px solid var(--border); }
+  td { padding:6px 4px; border-bottom:1px solid var(--border); }
+  .badge { display:inline-block; padding:2px 6px; border-radius:5px; font-size:.65rem; font-weight:600; }
+  .badge-income { background:var(--green-bg); color:var(--green); }
+  .badge-expense { background:var(--red-bg); color:var(--red); }
+  .btn { padding:6px 12px; border-radius:6px; border:none; cursor:pointer; font-size:.75rem; font-weight:600; -webkit-tap-highlight-color:transparent; }
+  .btn-primary { background:var(--blue); color:#fff; }
+  .btn-danger { background:var(--red); color:#fff; font-size:.65rem; padding:3px 8px; }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn-outline.active { border-color:var(--blue); color:var(--blue); background:var(--blue-bg); }
+  .form-row { display:flex; gap:6px; align-items:end; flex-wrap:wrap; margin-bottom:12px; }
+  .form-group { display:flex; flex-direction:column; gap:3px; flex:1; min-width:80px; }
+  .form-group label { font-size:.65rem; color:var(--text2); }
+  input,select { padding:5px 8px; border-radius:5px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:.75rem; width:100%; }
+  input:focus,select:focus { outline:none; border-color:var(--blue); }
+  .del-btn { cursor:pointer; opacity:.4; font-size:1rem; padding:2px; }
+  .del-btn:hover { opacity:1; color:var(--red); }
+  .tabs { display:flex; gap:3px; margin-bottom:12px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .tab { padding:6px 14px; border-radius:6px; cursor:pointer; background:transparent; color:var(--text2); border:1px solid transparent; font-size:.75rem; white-space:nowrap; -webkit-tap-highlight-color:transparent; }
+  .tab.active { background:var(--surface2); border-color:var(--border); color:var(--text); }
+  .schedule-box { max-height:260px; overflow-y:auto; font-size:.75rem; -webkit-overflow-scrolling:touch; }
+  .schedule-box th { position:sticky; top:0; background:var(--surface); }
+  .payoff-result { background:var(--surface2); border-radius:8px; padding:10px; margin-top:10px; display:flex; gap:16px; flex-wrap:wrap; }
+  .payoff-result .stat .val { font-size:1.1rem; font-weight:700; }
+  .payoff-result .stat .lbl { font-size:.65rem; color:var(--text2); }
+  .mt-12 { margin-top:12px; } .mb-12 { margin-bottom:12px; } .flex { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .status-bar { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-bottom:16px; font-size:.75rem; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .status-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .dot-green { background:var(--green); } .dot-red { background:var(--red); } .dot-amber { background:var(--amber); }
+  .setup-modal { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; z-index:1000; padding:20px; }
+  .setup-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:24px; max-width:500px; width:100%; max-height:90vh; overflow-y:auto; }
+  .setup-card ol { margin-left:18px; font-size:.8rem; line-height:1.6; color:var(--text); }
+  .setup-card li { margin-bottom:8px; }
+  .setup-card code { background:var(--surface2); padding:2px 6px; border-radius:4px; font-size:.7rem; }
+  .setup-card input { width:100%; margin:8px 0; }
+  .hide { display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- Setup Modal -->
+<div id="setupModal" class="setup-modal">
+  <div class="setup-card">
+    <h2 style="border:none;margin-bottom:16px">🔧 First-Time Setup</h2>
+    <ol>
+      <li>Go to <code>script.google.com</code> → New Project</li>
+      <li>Paste the script I gave you (<code>budget_gs_script.gs</code>)</li>
+      <li>Save → Deploy → New Deployment → Web App</li>
+      <li>Set: <b>Execute as Me</b> · <b>Anyone</b></li>
+      <li>Copy the Web App URL and paste it below:</li>
+    </ol>
+    <input type="url" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="flex" style="margin-top:12px">
+      <button class="btn btn-primary" onclick="saveUrl()">Connect</button>
+      <button class="btn btn-outline" onclick="document.getElementById('setupModal').classList.add('hide')">I'll do it later</button>
+    </div>
+    <p style="margin-top:12px;font-size:.7rem;color:var(--text2)">Don't have it yet? Just close this — the dashboard works offline with localStorage until you connect the sheet.</p>
+  </div>
+</div>
+
+<h1>🏦 Budget <small id="currentDate"></small></h1>
+
+<!-- Status Bar -->
+<div class="status-bar" id="statusBar">
+  <span class="status-dot" id="statusDot"></span>
+  <span id="statusText">Checking connection...</span>
+</div>
+
+<!-- Summary Cards -->
+<div class="grid cards" id="summaryCards">
+  <div class="card"><div class="label">Monthly Income</div><div class="value positive" id="card-income">--</div><div class="sub">from sources</div></div>
+  <div class="card"><div class="label">Monthly Expenses</div><div class="value negative" id="card-expenses">--</div><div class="sub">this month</div></div>
+  <div class="card"><div class="label">Monthly Net</div><div class="value" id="card-net">--</div><div class="sub" id="card-net-sub">savings rate</div></div>
+  <div class="card"><div class="label">Total Debt</div><div class="value negative" id="card-debt">--</div><div class="sub" id="card-debt-sub">across accounts</div></div>
+  <div class="card"><div class="label">Lifetime Savings</div><div class="value" id="card-lifetime">--</div><div class="sub">total income − expenses</div></div>
+</div>
+
+<!-- Charts -->
+<div class="grid charts-grid">
+  <div class="chart-box"><h2>Income vs Expenses (12mo)</h2><canvas id="monthlyChart"></canvas></div>
+  <div class="chart-box"><h2>Expense Breakdown</h2><canvas id="categoryChart"></canvas></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" data-tab="transactions">Txns</div>
+  <div class="tab" data-tab="debts">Debts</div>
+  <div class="tab" data-tab="income">Income</div>
+  <div class="tab" data-tab="payoff">Payoff</div>
+</div>
+
+<!-- Tab: Transactions -->
+<div id="tab-transactions">
+  <div class="form-row">
+    <div class="form-group"><label>Date</label><input type="date" id="tx-date"></div>
+    <div class="form-group"><label>What</label><input type="text" id="tx-desc" placeholder="Groceries..."></div>
+    <div class="form-group"><label>Cat</label><select id="tx-cat"><option>Food</option><option>Housing</option><option>Transport</option><option>Utilities</option><option>Entertainment</option><option>Shopping</option><option>Healthcare</option><option>Salary</option><option>Freelance</option><option>Other</option></select></div>
+    <div class="form-group" style="flex:0 0 80px"><label>$</label><input type="number" id="tx-amt" step="0.01" placeholder="0"></div>
+    <div class="form-group"><label>Type</label><select id="tx-type"><option value="expense">💸</option><option value="income">💰</option></select></div>
+    <button class="btn btn-primary" onclick="addTx()" style="margin-top:16px">+</button>
+  </div>
+  <div style="overflow-x:auto; -webkit-overflow-scrolling:touch">
+    <table><thead><tr><th>Date</th><th>Description</th><th>Cat</th><th>$</th><th></th></tr></thead>
+    <tbody id="tx-body"></tbody></table>
+    <p id="tx-empty" style="color:var(--text2);font-size:.75rem;text-align:center;padding:20px">No transactions yet</p>
+  </div>
+</div>
+
+<!-- Tab: Debts -->
+<div id="tab-debts" class="hide">
+  <div class="form-row">
+    <div class="form-group"><label>Name</label><input type="text" id="debt-name" placeholder="Card"></div>
+    <div class="form-group" style="flex:0 0 80px"><label>Balance</label><input type="number" id="debt-balance" step="0.01"></div>
+    <div class="form-group" style="flex:0 0 70px"><label>APR %</label><input type="number" id="debt-rate" step="0.01"></div>
+    <div class="form-group" style="flex:0 0 80px"><label>Min $</label><input type="number" id="debt-min" step="0.01"></div>
+    <div class="form-group" style="flex:0 0 70px"><label>Extra</label><input type="number" id="debt-extra" step="0.01" value="0"></div>
+    <button class="btn btn-primary" onclick="addDebt()" style="margin-top:16px">+</button>
+  </div>
+  <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+    <table><thead><tr><th>Name</th><th>Balance</th><th>APR</th><th>Min</th><th>Total/Mo</th><th></th></tr></thead>
+    <tbody id="debt-body"></tbody></table>
+  </div>
+</div>
+
+<!-- Tab: Income -->
+<div id="tab-income" class="hide">
+  <div class="form-row">
+    <div class="form-group"><label>Source</label><input type="text" id="inc-source" placeholder="Job"></div>
+    <div class="form-group" style="flex:0 0 80px"><label>Amount</label><input type="number" id="inc-amount" step="0.01"></div>
+    <div class="form-group"><label>Freq</label><select id="inc-freq"><option value="monthly">Monthly</option><option value="biweekly">Bi-weekly</option><option value="weekly">Weekly</option><option value="annual">Annual</option></select></div>
+    <button class="btn btn-primary" onclick="addIncome()" style="margin-top:16px">+</button>
+  </div>
+  <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+    <table><thead><tr><th>Source</th><th>Amount</th><th>Freq</th><th>Mo Equiv</th><th></th></tr></thead>
+    <tbody id="inc-body"></tbody></table>
+  </div>
+</div>
+
+<!-- Tab: Payoff -->
+<div id="tab-payoff" class="hide">
+  <div class="flex mb-12">
+    <div class="form-group" style="flex:0 0 100px"><label>Extra/Month</label><input type="number" id="payoff-extra" step="0.01" value="0"></div>
+    <button class="btn btn-outline active" id="strat-snowball" onclick="calcPayoff('snowball')">❄️ Snowball</button>
+    <button class="btn btn-outline" id="strat-avalanche" onclick="calcPayoff('avalanche')">⛰️ Avalanche</button>
+    <button class="btn btn-primary" onclick="calcPayoff()">Go</button>
+  </div>
+  <div id="payoff-results"><p style="color:var(--text2);font-size:.8rem">Add some debts first!</p></div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA LAYER — Dual mode: Google Sheets (online) or localStorage (offline)
+// ─────────────────────────────────────────────────────────────────────────────
+const LS_KEY = 'budget_dashboard_data';
+const URL_KEY = 'budget_script_url';
+const FREQ_MULT = { weekly:4.33, biweekly:2.17, monthly:1, annual:1/12 };
+
+let apiMode = 'local'; // 'local' or 'sheet'
+let monthlyChart = null, categoryChart = null;
+
+function getScriptUrl() { return localStorage.getItem(URL_KEY) || ''; }
+
+// ── Local Storage Engine (fallback) ─────────────────────────────────────────
+function loadLocal() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || emptyDB(); }
+  catch { return emptyDB(); }
+}
+function saveLocal(db) { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+function emptyDB() { return { txs:[], debts:[], incomes:[], nextTx:1, nextDebt:1, nextInc:1 }; }
+
+// ── Google Sheet API ────────────────────────────────────────────────────────
+async function sheetApi(action, method = 'GET', body = null) {
+  const url = getScriptUrl();
+  if (!url) throw new Error('No script URL configured');
+  
+  const params = new URLSearchParams({ action });
+  const fullUrl = url + (url.includes('?') ? '&' : '?') + params.toString();
+  
+  const opts = { method, headers: {}, muteHttpExceptions: true };
+  // Apps Script POST accepts JSON in body
+  if (body && method === 'POST') {
+    opts.headers['Content-Type'] = 'application/json';
+    // For POST, we send action as query param and body separately
+  }
+  
+  // Can't use fetch in this environment check — the HTML runs in browser
+  // We need to handle this differently for Apps Script
+  
+  // Apps Script web apps have a quirk: POST with JSON body needs the body to be
+  // in the POST data, but the action is in the URL params
+  if (method === 'POST' && body) {
+    opts.body = JSON.stringify(body);
+  }
+  
+  const res = await fetch(fullUrl, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// ── Smart Data Layer ────────────────────────────────────────────────────────
+async function loadData() {
+  const url = getScriptUrl();
+  if (url) {
+    try {
+      const result = await sheetApi('stats');
+      apiMode = 'sheet';
+      return result;
+    } catch (e) {
+      console.warn('Sheet API failed, falling back to local:', e);
+      apiMode = 'local';
+    }
+  }
+  apiMode = 'local';
+  return loadLocal();
+}
+
+// ── Status ──────────────────────────────────────────────────────────────────
+function updateStatus(ok, msg) {
+  document.getElementById('statusDot').className = 'status-dot ' + (ok ? 'dot-green' : 'dot-red');
+  document.getElementById('statusText').textContent = msg;
+}
+
+// ── ID generator (local mode) ───────────────────────────────────────────────
+function genId(db, key) { return ++db[key]; }
+
+// ── Main Load ───────────────────────────────────────────────────────────────
+async function init() {
+  const url = getScriptUrl();
+  
+  if (url) {
+    try {
+      await sheetApi('stats');
+      updateStatus(true, '✅ Connected to Google Sheets');
+      await refreshSheet();
+      return;
+    } catch (e) {
+      updateStatus(false, '⚠️ Sheet disconnected — using local storage');
+    }
+  } else {
+    updateStatus(false, '📁 Offline — using local storage');
+    // Show setup modal on first visit if no URL configured
+    if (!localStorage.getItem(LS_KEY)) {
+      document.getElementById('setupModal').classList.remove('hide');
+    }
+  }
+  
+  // Local mode
+  refreshLocal();
+}
+
+// ── REFRESH: Sheet mode ──────────────────────────────────────────────────────
+async function refreshSheet() {
+  try {
+    const data = await sheetApi('stats');
+    renderCards(data);
+    renderCharts(data);
+    
+    const txs = data.transactions || [];
+    renderTable('tx-body', txs.sort((a,b) => b.id - a.id).slice(0,50), txRow);
+    
+    const debts = await sheetApi('debts');
+    renderTable('debt-body', debts, debtRow);
+    
+    const incomes = await sheetApi('income');
+    renderTable('inc-body', incomes, incRow);
+    
+    updateStatus(true, '✅ Connected to Google Sheets');
+  } catch (e) {
+    updateStatus(false, '⚠️ Sheet error: ' + e.message);
+  }
+}
+
+// ── REFRESH: Local mode ──────────────────────────────────────────────────────
+function refreshLocal() {
+  const db = loadLocal();
+  const month = today().slice(0,7);
+  const mi = db.txs.filter(t => t.type==='income' && t.date.slice(0,7)===month).reduce((s,t)=>s+t.amount,0);
+  const me = db.txs.filter(t => t.type==='expense' && t.date.slice(0,7)===month).reduce((s,t)=>s+t.amount,0);
+  const li = db.txs.filter(t => t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const le = db.txs.filter(t => t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const dt = db.debts.reduce((s,d)=>s+d.balance,0);
+  const incMo = db.incomes.reduce((s,i)=>s + i.amount * FREQ_MULT[i.freq], 0);
+  
+  renderCardsLocal(mi, me, li, le, dt, db.debts.length, incMo);
+  buildCharts(db);
+  renderTable('tx-body', [...db.txs].sort((a,b)=>b.id-a.id).slice(0,50), t => `<tr>
+    <td>${t.date}</td>
+    <td>${t.desc}</td>
+    <td><span class="badge badge-${t.type}">${t.cat}</span></td>
+    <td style="color:${t.type==='income'?'var(--green)':'var(--red)'}">${fmt(t.amount)}</td>
+    <td><span class="del-btn" onclick="localDelTx(${t.id})">✕</span></td>
+  </tr>`);
+  renderTable('debt-body', db.debts, d => `<tr>
+    <td><strong>${d.name}</strong></td>
+    <td style="color:var(--red)">${fmt(d.balance)}</td>
+    <td>${pct(d.rate)}</td>
+    <td>${fmt(d.minPmt)}</td>
+    <td>${fmt(d.minPmt + (d.extra||0))}</td>
+    <td><span class="del-btn" onclick="localDelDebt(${d.id})">✕</span></td>
+  </tr>`);
+  renderTable('inc-body', db.incomes, i => {
+    const mo = (i.amount * FREQ_MULT[i.freq]).toFixed(2);
+    return `<tr>
+      <td><strong>${i.source}</strong></td>
+      <td style="color:var(--green)">${fmt(i.amount)}</td>
+      <td>${i.freq}</td>
+      <td style="color:var(--green)">${fmt(mo)}</td>
+      <td><span class="del-btn" onclick="localDelInc(${i.id})">✕</span></td>
+    </tr>`;
+  });
+}
+
+// ── Shared: Cards & Charts ──────────────────────────────────────────────────
+function renderCards(s) {
+  const t = s.totals, mon = t.this_month_net;
+  document.getElementById('card-income').textContent = fmt(t.this_month_income);
+  document.getElementById('card-expenses').textContent = fmt(t.this_month_expenses);
+  const netEl = document.getElementById('card-net');
+  netEl.textContent = fmt(mon);
+  netEl.className = 'value ' + (mon >= 0 ? 'positive':'negative');
+  const rate = t.this_month_income > 0 ? (mon/t.this_month_income*100).toFixed(1) : 0;
+  document.getElementById('card-net-sub').textContent = rate + '% savings';
+  document.getElementById('card-debt').textContent = fmt(s.debts.total);
+  document.getElementById('card-debt-sub').textContent = s.debts.count + ' debt' + (s.debts.count!==1?'s':'');
+  const ltEl = document.getElementById('card-lifetime');
+  ltEl.textContent = fmt(t.net_savings);
+  ltEl.className = 'value ' + (t.net_savings>=0?'positive':'negative');
+  document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  
+  buildCharts(s);
+}
+
+function renderCardsLocal(mi, me, li, le, dt, dc, incMo) {
+  document.getElementById('card-income').textContent = fmt(mi || incMo);
+  document.getElementById('card-expenses').textContent = fmt(me);
+  const net = mi - me;
+  const netEl = document.getElementById('card-net');
+  netEl.textContent = fmt(net);
+  netEl.className = 'value ' + (net>=0?'positive':'negative');
+  const r = mi > 0 ? (net/mi*100).toFixed(1) : 0;
+  document.getElementById('card-net-sub').textContent = r + '% savings';
+  document.getElementById('card-debt').textContent = fmt(dt);
+  document.getElementById('card-debt-sub').textContent = dc + ' debt' + (dc!==1?'s':'');
+  const lt = document.getElementById('card-lifetime');
+  lt.textContent = fmt(li - le);
+  lt.className = 'value ' + ((li-le)>=0?'positive':'negative');
+  document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+}
+
+function buildCharts(s) {
+  // Monthly chart
+  const months = [], incData = [], expData = [];
+  const now = new Date();
+  const allTxs = s.transactions || [];
+  
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const m = d.toISOString().slice(0,7);
+    months.push(m.slice(5)+'/'+m.slice(2,4));
+    const mt = allTxs.filter(t => t.date && String(t.date).startsWith(m));
+    incData.push(mt.filter(t => t.type === 'income').reduce((s,t) => s + t.amount, 0));
+    expData.push(mt.filter(t => t.type === 'expense').reduce((s,t) => s + t.amount, 0));
+  }
+  
+  // Also handle local format
+  if (!allTxs.length && s.txs) {
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const m = d.toISOString().slice(0,7);
+      months[i] = m.slice(5)+'/'+m.slice(2,4);
+      const mt = s.txs.filter(t => String(t.date).startsWith(m));
+      incData[i] = mt.filter(t => t.type === 'income').reduce((s,t) => s + t.amount, 0);
+      expData[i] = mt.filter(t => t.type === 'expense').reduce((s,t) => s + t.amount, 0);
+    }
+  }
+  
+  const ctx1 = document.getElementById('monthlyChart').getContext('2d');
+  if (monthlyChart) monthlyChart.destroy();
+  monthlyChart = new Chart(ctx1, {
+    type:'bar',
+    data:{ labels:months, datasets:[
+      { label:'Income', data:incData, backgroundColor:'rgba(34,197,94,.7)', borderRadius:4 },
+      { label:'Expenses', data:expData, backgroundColor:'rgba(239,68,68,.7)', borderRadius:4 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#8b90a5', boxWidth:10 }}},
+      scales:{ x:{ ticks:{ color:'#8b90a5' }, grid:{ color:'#2d3248' }},
+               y:{ ticks:{ color:'#8b90a5', callback:v=>'$'+v }, grid:{ color:'#2d3248' }}}
+    }
+  });
+  
+  // Category pie
+  const month = new Date().toISOString().slice(0,7);
+  let cats = {};
+  const expTxs = (s.transactions || s.txs || []).filter(t => t.type === 'expense' && String(t.date).startsWith(month));
+  expTxs.forEach(t => { cats[t.cat||'Other'] = (cats[t.cat||'Other']||0) + t.amount; });
+  const catLabels = Object.keys(cats), catValues = Object.values(cats);
+  const colors = ['#ef4444','#f59e0b','#3b82f6','#22c55e','#a855f7','#ec4899','#14b8a6','#f97316','#6366f1'];
+  
+  const ctx2 = document.getElementById('categoryChart').getContext('2d');
+  if (categoryChart) categoryChart.destroy();
+  categoryChart = new Chart(ctx2, {
+    type:'doughnut',
+    data:{ labels:catLabels, datasets:[{ data:catValues, backgroundColor:colors.slice(0,catLabels.length), borderWidth:0 }]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'right', labels:{ color:'#8b90a5', boxWidth:10, padding:6, font:{size:11}}}}
+    }
+  });
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+const fmt = n => '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = n => Number(n).toFixed(1)+'%';
+const today = () => new Date().toISOString().slice(0,10);
+const id = id => document.getElementById(id);
+const val = id => parseFloat(document.getElementById(id).value) || 0;
+const renderTable = (bodyId, items, rowFn) => {
+  const b = document.getElementById(bodyId);
+  if (!items || !items.length) { b.innerHTML = ''; return; }
+  b.innerHTML = items.map(rowFn).join('');
+};
+
+// ── TRANSACTIONS ────────────────────────────────────────────────────────────
+async function addTx() {
+  if (apiMode === 'sheet') {
+    await sheetApi('addTransaction', 'POST', {
+      date: id('tx-date').value || today(),
+      description: id('tx-desc').value,
+      category: id('tx-cat').value,
+      amount: val('tx-amt'),
+      type: id('tx-type').value,
+    });
+    clearTxForm();
+    await refreshSheet();
+  } else {
+    const db = loadLocal();
+    db.txs.push({ id: genId(db,'nextTx'), date: id('tx-date').value||today(), desc: id('tx-desc').value, cat: id('tx-cat').value, amount: val('tx-amt'), type: id('tx-type').value });
+    saveLocal(db);
+    clearTxForm();
+    refreshLocal();
+  }
+}
+function clearTxForm() { id('tx-desc').value=''; id('tx-amt').value=''; id('tx-date').value=''; }
+async function delTx(id) {
+  if (apiMode === 'sheet') { await sheetApi('deleteTransaction', 'POST', { id }); await refreshSheet(); }
+  else { localDelTx(id); }
+}
+function localDelTx(id) { const db = loadLocal(); db.txs = db.txs.filter(t => t.id !== id); saveLocal(db); refreshLocal(); }
+function txRow(t) {
+  return `<tr>
+    <td>${t.date}</td>
+    <td>${t.desc}</td>
+    <td><span class="badge badge-${t.type}">${t.cat}</span></td>
+    <td style="color:${t.type==='income'?'var(--green)':'var(--red)'}">${fmt(t.amount)}</td>
+    <td><span class="del-btn" onclick="delTx(${t.id})">✕</span></td>
+  </tr>`;
+}
+
+// ── DEBTS ───────────────────────────────────────────────────────────────────
+async function addDebt() {
+  if (apiMode === 'sheet') {
+    await sheetApi('addDebt', 'POST', {
+      name: id('debt-name').value, balance: val('debt-balance'), interest_rate: val('debt-rate'),
+      min_payment: val('debt-min'), extra_payment: val('debt-extra'),
+    });
+    ['debt-name','debt-balance','debt-rate','debt-min'].forEach(i => id(i).value='');
+    id('debt-extra').value='0';
+    await refreshSheet();
+  } else {
+    const db = loadLocal();
+    db.debts.push({ id: genId(db,'nextDebt'), name: id('debt-name').value, balance: val('debt-balance'), rate: val('debt-rate'), minPmt: val('debt-min'), extra: val('debt-extra') });
+    saveLocal(db);
+    ['debt-name','debt-balance','debt-rate','debt-min'].forEach(i => id(i).value='');
+    id('debt-extra').value='0';
+    refreshLocal();
+  }
+}
+async function delDebt(id) {
+  if (apiMode === 'sheet') { await sheetApi('deleteDebt', 'POST', { id }); await refreshSheet(); }
+  else { localDelDebt(id); }
+}
+function localDelDebt(id) { const db = loadLocal(); db.debts = db.debts.filter(d => d.id !== id); saveLocal(db); refreshLocal(); }
+function debtRow(d) {
+  return `<tr>
+    <td><strong>${d.name}</strong></td>
+    <td style="color:var(--red)">${fmt(d.balance)}</td>
+    <td>${pct(d.rate)}</td>
+    <td>${fmt(d.minPmt)}</td>
+    <td>${fmt(d.minPmt + (d.extra||0))}</td>
+    <td><span class="del-btn" onclick="delDebt(${d.id})">✕</span></td>
+  </tr>`;
+}
+
+// ── INCOME ──────────────────────────────────────────────────────────────────
+async function addIncome() {
+  if (apiMode === 'sheet') {
+    await sheetApi('addIncome', 'POST', { source: id('inc-source').value, amount: val('inc-amount'), frequency: id('inc-freq').value });
+    id('inc-source').value=''; id('inc-amount').value='';
+    await refreshSheet();
+  } else {
+    const db = loadLocal();
+    db.incomes.push({ id: genId(db,'nextInc'), source: id('inc-source').value, amount: val('inc-amount'), freq: id('inc-freq').value });
+    saveLocal(db);
+    id('inc-source').value=''; id('inc-amount').value='';
+    refreshLocal();
+  }
+}
+async function delInc(id) {
+  if (apiMode === 'sheet') { await sheetApi('deleteIncome', 'POST', { id }); await refreshSheet(); }
+  else { localDelInc(id); }
+}
+function localDelInc(id) { const db = loadLocal(); db.incomes = db.incomes.filter(i => i.id !== id); saveLocal(db); refreshLocal(); }
+function incRow(i) {
+  return `<tr>
+    <td><strong>${i.source}</strong></td>
+    <td style="color:var(--green)">${fmt(i.amount)}</td>
+    <td>${i.freq || i.frequency}</td>
+    <td style="color:var(--green)">${fmt((i.amount * FREQ_MULT[i.freq||i.frequency]).toFixed(2))}</td>
+    <td><span class="del-btn" onclick="delInc(${i.id})">✕</span></td>
+  </tr>`;
+}
+
+// ── DEBT PAYOFF ─────────────────────────────────────────────────────────────
+let currentStrategy = 'snowball';
+
+async function calcPayoff(strategy) {
+  strategy = strategy || currentStrategy;
+  currentStrategy = strategy;
+  const extra = val('payoff-extra');
+  
+  id('strat-snowball').className = 'btn btn-outline' + (strategy==='snowball'?' active':'');
+  id('strat-avalanche').className = 'btn btn-outline' + (strategy==='avalanche'?' active':'');
+  
+  let debts;
+  if (apiMode === 'sheet') {
+    try {
+      const r = await sheetApi('payoff', 'GET');
+      debts = r;
+      if (r.schedule) renderPayoffResult(r, strategy);
+      else document.getElementById('payoff-results').innerHTML = '<p style="color:var(--text2);font-size:.8rem">No debts yet</p>';
+      return;
+    } catch { debts = []; }
+  } else {
+    debts = loadLocal().debts;
+  }
+  
+  // Local calculation
+  if (!debts.length) { document.getElementById('payoff-results').innerHTML = '<p style="color:var(--text2);font-size:.8rem">No debts yet</p>'; return; }
+  
+  let active = debts.map(d => ({ name:d.name, balance:d.balance, apr:d.rate, rate:d.rate/100/12, minPmt:d.minPmt, extra:d.extra||0, origBal:d.balance }));
+  if (strategy==='snowball') active.sort((a,b)=>(a.balance-b.balance)||(b.rate-a.rate));
+  else active.sort((a,b)=>(b.rate-a.rate)||(a.balance-b.balance));
+  
+  const schedule = []; let totalInterest = 0, totalPrincipal = active.reduce((s,d)=>s+d.balance,0); let month = 0;
+  while (active.some(d=>d.balance>0.01) && month < 600) {
+    month++; const entry = { month, payments:[], totalBalance:0 };
+    const freedUp = active.filter(d=>d.balance<=0.01).reduce((s,d)=>s+d.minPmt,0);
+    let extraThis = extra + freedUp;
+    for (let i = 0; i < active.length; i++) {
+      const d = active[i];
+      if (d.balance <= 0.01) { entry.payments.push({name:d.name,pmt:0,int:0,prin:0,rem:0}); continue; }
+      const interest = d.balance * d.rate; totalInterest += interest;
+      let payment = Math.min(d.minPmt, d.balance + interest);
+      if (i === 0 && extraThis > 0) { payment = Math.min(payment + extraThis, d.balance + interest); extraThis = 0; }
+      d.balance -= (payment - interest); if (d.balance < 0) d.balance = 0;
+      entry.payments.push({name:d.name,pmt:Math.round(payment*100)/100,int:Math.round(interest*100)/100,prin:Math.round((payment-interest)*100)/100,rem:Math.round(d.balance*100)/100});
+    }
+    entry.totalBalance = Math.round(active.reduce((s,d)=>s+d.balance,0)*100)/100;
+    schedule.push(entry);
+  }
+  totalInterest = Math.round(totalInterest*100)/100;
+  renderPayoffResult({ schedule, total_interest:totalInterest, months_to_clear:schedule.length, total_paid:Math.round((totalPrincipal+totalInterest)*100)/100, total_principal:Math.round(totalPrincipal*100)/100, strategy }, strategy);
+}
+
+function renderPayoffResult(r, strategy) {
+  const totalMonths = r.months_to_clear;
+  const years = Math.floor(totalMonths/12), remM = totalMonths%12;
+  const dur = years>0 ? `${years}y ${remM}m` : `${totalMonths} months`;
+  const label = strategy==='snowball'?'❄️ Snowball':'⛰️ Avalanche';
+  
+  let html = `
+    <div class="payoff-result">
+      <div class="stat"><div class="lbl">Strategy</div><div class="val">${label}</div></div>
+      <div class="stat"><div class="lbl">Payoff Time</div><div class="val positive">${dur}</div></div>
+      <div class="stat"><div class="lbl">Interest Paid</div><div class="val negative">${fmt(r.total_interest)}</div></div>
+      <div class="stat"><div class="lbl">Total Paid</div><div class="val">${fmt(r.total_paid)}</div></div>
+    </div>
+    <div class="schedule-box mt-12">
+      <table><thead><tr><th>Mo</th><th>Remaining</th><th>Payments</th></tr></thead><tbody>`;
+  
+  const maxShow = Math.min(r.schedule.length, 48);
+  for (let i = 0; i < maxShow; i++) {
+    const m = r.schedule[i];
+    const details = m.payments.filter(p=>p.pmt>0).map(p=>`${p.name}: $${p.pmt}`).join(' ');
+    html += `<tr><td>${m.month}</td><td style="color:${m.totalBalance>0?'var(--red)':'var(--green)'}">${fmt(m.totalBalance)}</td><td style="font-size:.7rem;color:var(--text2)">${details}</td></tr>`;
+  }
+  if (r.schedule.length > 48) html += `<tr><td colspan="3" style="color:var(--text2);text-align:center">... ${r.schedule.length-48} more months</td></tr>`;
+  html += `</tbody></table></div>`;
+  document.getElementById('payoff-results').innerHTML = html;
+}
+
+// ── SETTINGS ────────────────────────────────────────────────────────────────
+function saveUrl() {
+  const url = id('scriptUrlInput').value.trim();
+  if (url) {
+    localStorage.setItem(URL_KEY, url);
+    document.getElementById('setupModal').classList.add('hide');
+    init();
+  }
+}
+
+// ── TAB SWITCHER ────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add('hide'));
+    document.getElementById('tab-' + tab.dataset.tab).classList.remove('hide');
+    if (tab.dataset.tab === 'payoff') calcPayoff();
+  });
+});
+
+// ── START ───────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
